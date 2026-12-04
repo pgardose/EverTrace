@@ -62,6 +62,10 @@ public final class DatabaseManager {
         // exists, so databases created by older versions of the app need these.
         addColumnIfMissing("items", "image_path", "TEXT");
         addColumnIfMissing("items", "archived", "INTEGER NOT NULL DEFAULT 0");
+        // Account recovery (added after the users table shipped): accounts created
+        // before this column exists get it here, with a NULL value until the owner
+        // sets a recovery code.
+        addColumnIfMissing("users", "recovery_hash", "TEXT");
     }
 
     /**

@@ -21,7 +21,9 @@ even if two windows are open at once.
 
 ## Login and sales
 
-On first launch the app asks you to create the owner account (username + password, 8+ characters with a letter and a number). After that it opens on a sign-in screen. "Change password" and "Log out" are at the bottom of the sidebar. If you forget the password, delete the `users` row in `inventory.db` (or the whole file for a fresh start) to get the setup screen again.
+On first launch the app asks you to create the owner account (username + password, 8+ characters with a letter and a number) and shows you a one-time **recovery code** — save it. After that it opens on a sign-in screen. "Change password", "Recovery code" and "Log out" are at the bottom of the sidebar.
+
+If you forget your password, click **Forgot password?** on the sign-in screen and enter your recovery code to set a new one (a fresh code is issued each time). **Forgot username?** shows the username. If you still know your password but lost the code, sign in and click **Recovery code** to generate a new one. If you've lost both, see [EMERGENCY_RESET.md](EMERGENCY_RESET.md) for how to reset the sign-in while keeping all your data.
 
 The **Sales** screen shows sales per day, week or month as a calendar; click a day for its hourly chart and orders.
 

@@ -14,6 +14,7 @@ import com.clothingstore.inventory.ui.Icons;
 import com.clothingstore.inventory.ui.InventoryView;
 import com.clothingstore.inventory.ui.LoginView;
 import com.clothingstore.inventory.ui.OrdersView;
+import com.clothingstore.inventory.ui.RegenerateRecoveryDialog;
 import com.clothingstore.inventory.ui.SalesView;
 import javafx.application.Application;
 import javafx.geometry.Insets;
@@ -192,7 +193,7 @@ public class App extends Application {
         userChip.getStyleClass().add("user-chip");
         userChip.setAccessibleText("Signed in as " + user.username());
 
-        Button changePasswordBtn = navButton("Change password", "key", null);
+        Button changePasswordBtn = navButton("Change password", "edit", null);
         changePasswordBtn.getStyleClass().add("small");
         changePasswordBtn.setOnAction(e ->
                 new ChangePasswordDialog(authService, user).showAndWait().ifPresent(changed -> {
@@ -203,6 +204,10 @@ public class App extends Application {
                         done.showAndWait();
                     }
                 }));
+        Button recoveryBtn = navButton("Recovery code", "key", null);
+        recoveryBtn.getStyleClass().add("small");
+        recoveryBtn.setOnAction(e -> new RegenerateRecoveryDialog(authService, user).showAndWait());
+
         Button logoutBtn = navButton("Log out", "logout", null);
         logoutBtn.getStyleClass().add("small");
         logoutBtn.setOnAction(e -> showLogin());
@@ -213,7 +218,7 @@ public class App extends Application {
         VBox nav = new VBox(2);
         nav.getChildren().addAll(brand, menuLabel);
         nav.getChildren().addAll(navButtons);
-        nav.getChildren().addAll(spacer, userChip, new Region() {{ setMinHeight(6); }}, changePasswordBtn, logoutBtn);
+        nav.getChildren().addAll(spacer, userChip, new Region() {{ setMinHeight(6); }}, changePasswordBtn, recoveryBtn, logoutBtn);
         nav.getStyleClass().add("nav-sidebar");
         nav.setPadding(new Insets(20, 12, 16, 12));
         nav.setPrefWidth(212);
