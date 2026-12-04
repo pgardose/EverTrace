@@ -1,8 +1,10 @@
 package com.clothingstore.inventory.service;
 
 import com.clothingstore.inventory.dao.UserDao;
+import com.clothingstore.inventory.model.SetupResult;
 import com.clothingstore.inventory.model.User;
 import com.clothingstore.inventory.util.PasswordHasher;
+import com.clothingstore.inventory.util.RecoveryCode;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -52,8 +54,13 @@ public class AuthService {
         return !userDao.anyUserExists();
     }
 
-    /** Creates the very first (owner) account. Refuses once any account exists. */
-    public User registerFirstUser(String username, char[] password, char[] confirm) {
+    /**
+     * Creates the very first (owner) account and a one-time recovery code.
+     * Refuses once any account exists. The returned {@link SetupResult} carries
+     * the plain-text recovery code so the UI can show it once; only its hash is
+     * stored.
+     */
+    public SetupResult registerFirstUser(String username, char[] password, char[] confirm) {
         if (!isSetupRequired()) {
             throw new AuthException("An account already exists. Please sign in.");
         }
@@ -62,7 +69,79 @@ public class AuthService {
             throw new AuthException("Username must be 3-30 characters: letters, numbers, dot, dash or underscore.");
         }
         validateNewPassword(password, confirm, cleanName);
-        return userDao.insert(cleanName, PasswordHasher.hash(password));
+        String recoveryCode = RecoveryCode.generate();
+        User user = userDao.insert(cleanName, PasswordHasher.hash(password), hashRecovery(recoveryCode));
+        return new SetupResult(user, recoveryCode);
+    }
+
+    /** The owner's username, for the "forgot username" link. */
+    public String getOwnerUsername() {
+        return userDao.findOwnerUsername()
+                .orElseThrow(() -> new AuthException("No account exists yet. Create the owner account first."));
+    }
+
+    /**
+     * Resets the password using the recovery code, and -- since each code is
+     * single-use -- issues a fresh one, returned in plain text so the UI can
+     * show it. Throws {@link AuthException} with a user-safe message otherwise.
+     */
+    public String resetPasswordWithRecoveryCode(String username, String recoveryCode,
+                                                 char[] newPassword, char[] confirm) {
+        if (recoveryCode == null || RecoveryCode.normalize(recoveryCode).isEmpty()) {
+            throw new AuthException("Enter your recovery code.");
+        }
+        String key = normalize(username);
+        User user = userDao.findByUsername(key)
+                .orElseThrow(() -> new AuthException("That recovery code doesn't match. Check it and try again."));
+        String storedRecovery = userDao.findRecoveryHash(key).orElse(null);
+        if (storedRecovery == null) {
+            throw new AuthException("This account has no recovery code set. If you know your password, "
+                    + "sign in and create one under “Recovery code”. Otherwise see the emergency "
+                    + "reset steps in EMERGENCY_RESET.");
+        }
+        if (!verifyRecovery(recoveryCode, storedRecovery)) {
+            throw new AuthException("That recovery code doesn't match. Check it and try again.");
+        }
+        validateNewPassword(newPassword, confirm, user.username());
+        userDao.updatePassword(user.userId(), PasswordHasher.hash(newPassword));
+        String newCode = RecoveryCode.generate();
+        userDao.updateRecoveryHash(user.userId(), hashRecovery(newCode));
+        attemptsByUser.remove(key); // a successful recovery clears any failed-login lock
+        return newCode;
+    }
+
+    /**
+     * Issues a new recovery code for a signed-in owner, after re-checking their
+     * current password. The old code stops working. Returned in plain text for
+     * one-time display.
+     */
+    public String regenerateRecoveryCode(User user, char[] currentPassword) {
+        User stored = userDao.findByUsername(user.username())
+                .orElseThrow(() -> new AuthException("This account no longer exists."));
+        if (!PasswordHasher.verify(currentPassword, stored.passwordHash())) {
+            throw new AuthException("Current password is incorrect.");
+        }
+        String newCode = RecoveryCode.generate();
+        userDao.updateRecoveryHash(stored.userId(), hashRecovery(newCode));
+        return newCode;
+    }
+
+    private static String hashRecovery(String code) {
+        char[] chars = RecoveryCode.normalize(code).toCharArray();
+        try {
+            return PasswordHasher.hash(chars);
+        } finally {
+            Arrays.fill(chars, '\0');
+        }
+    }
+
+    private static boolean verifyRecovery(String code, String storedHash) {
+        char[] chars = RecoveryCode.normalize(code).toCharArray();
+        try {
+            return PasswordHasher.verify(chars, storedHash);
+        } finally {
+            Arrays.fill(chars, '\0');
+        }
     }
 
     /** Returns the user on success, throws AuthException (with a user-safe message) otherwise. */

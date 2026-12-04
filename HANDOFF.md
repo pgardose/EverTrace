@@ -73,6 +73,20 @@ Visual and usability pass; business logic and the database are unchanged except 
 
 Verified by compiling against JavaFX 11 + a source build of AtlantaFX 2.0.1 (with its real compiled Sass CSS) and screenshotting every screen and dialog under Xvfb with seeded data. Not verified on JavaFX 21 / Windows specifically; `TableView.CONSTRAINED_RESIZE_POLICY` will show a deprecation warning there (harmless).
 
+## Pass 7 (account recovery)
+
+Fills the gap that there was **no way back in if the owner forgot their password or username** — previously the only recovery was deleting the `users` row by hand.
+
+- **Recovery code.** Setup now generates a one-time code (`XXXX-XXXX-XXXX-XXXX`, Crockford base32, 80 bits) shown once and stored only as a PBKDF2 hash in a new `users.recovery_hash` column (migrated in by the existing `addColumnIfMissing`). Code: `util/RecoveryCode`, columns in `schema.sql` + `DatabaseManager`.
+- **Forgot password / username.** Sign-in screen has "Forgot password?" (enter code → set new password) and "Forgot username?" (shows it — single-owner app, so the username isn't a secret). Reset is single-use: a successful reset issues and displays a fresh code. Code: `ui/ForgotPasswordDialog`, `ui/RecoveryCodeDialog`, `AuthService.resetPasswordWithRecoveryCode` / `getOwnerUsername`.
+- **Signed-in "Recovery code" panel.** Sidebar button → confirm current password → shows a new code. This is the "I never wrote the code down" escape hatch. Because only a hash is stored, the existing code can never be *shown* again, only *replaced*. Code: `ui/RegenerateRecoveryDialog`, `AuthService.regenerateRecoveryCode`.
+- **Emergency reset doc.** `EMERGENCY_RESET.md` (client-facing) covers the lost-both-credentials case: `DELETE FROM users;` keeps all data; deleting `inventory.db` is the nuclear option. No in-app backdoor by design (threat model is "keep casual hands out", not a vault — `inventory.db` is unencrypted on disk).
+- **New file:** `model/SetupResult` (carries the User + one-time code out of `registerFirstUser`, whose return type changed from `User`).
+
+**Verified this pass:** the non-UI layer (`model`/`util`/`dao`/`service`) compiles against the JDK alone (no JavaFX needed — the SQLite driver is runtime-only), and a headless harness with an in-memory `UserDao` passed 23 checks: code format/entropy/normalization (case, dashes, O/0 and I/L/1 folding), setup→login, reset with the real code (incl. messily-typed), single-use invalidation of the old code, wrong-code rejection, password policy on reset, regenerate (right/wrong current password), and the legacy "no code set" path.
+
+**Not verified here (needs the real toolchain):** the JavaFX UI of the three new dialogs and the sidebar button — this sandbox has no Maven Central access and no display, so `LoginView`/`App`/the dialogs were written to match existing patterns but not compiled against JavaFX/AtlantaFX. Build with **JDK 21** (`mvn clean javafx:run`) and eyeball: setup shows+gates the code, Forgot password/username, the Recovery code panel, and Print.
+
 ## Open issues from the user's machine
 - Number keys don't type in JavaFX windows only (other apps fine). Unresolved; `KeyTest.java` was given to the user, no result yet.
 - Some files red in IntelliJ with JDK 25: waiting on Build output (likely Maven reimport / language level).

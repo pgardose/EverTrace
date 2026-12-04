@@ -514,3 +514,30 @@
     -fx-font-size: 11px;
     -fx-text-fill: -et-text-subtle;
 }
+
+/* --- Account recovery (recovery code display + login "forgot" links) --- */
+.recovery-code {
+    -fx-font-family: "Consolas", "Menlo", "monospace";
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -et-accent;
+    -fx-padding: 14 16 14 16;
+    -fx-background-color: -et-accent-subtle;
+    -fx-background-radius: 10;
+    -fx-border-color: -et-accent-muted;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+}
+.login-links {
+    -fx-padding: 2 0 0 0;
+}
+.login-link {
+    -fx-text-fill: -et-accent;
+    -fx-font-size: 12.5px;
+    -fx-padding: 0;
+    -fx-border-color: transparent;
+}
+.login-link:hover {
+    -fx-text-fill: -et-accent-hover;
+    -fx-underline: true;
+}

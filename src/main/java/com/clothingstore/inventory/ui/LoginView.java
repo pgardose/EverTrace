@@ -1,16 +1,20 @@
 package com.clothingstore.inventory.ui;
 
 import com.clothingstore.inventory.dao.DataAccessException;
+import com.clothingstore.inventory.model.SetupResult;
 import com.clothingstore.inventory.model.User;
 import com.clothingstore.inventory.service.AuthException;
 import com.clothingstore.inventory.service.AuthService;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
@@ -80,10 +84,16 @@ public class LoginView extends StackPane {
             char[] password = passwordField.getText().toCharArray();
             char[] confirm = confirmField.getText().toCharArray();
             try {
-                User user = setupMode
-                        ? authService.registerFirstUser(usernameField.getText(), password, confirm)
-                        : authService.login(usernameField.getText(), password);
-                onSuccess.accept(user);
+                if (setupMode) {
+                    SetupResult result = authService.registerFirstUser(usernameField.getText(), password, confirm);
+                    RecoveryCodeDialog.present(getScene() == null ? null : getScene().getWindow(),
+                            result.recoveryCode(), "Save your recovery code",
+                            "This is the only way to reset your password if you forget it. "
+                                    + "Write it down and keep it somewhere safe.");
+                    onSuccess.accept(result.user());
+                } else {
+                    onSuccess.accept(authService.login(usernameField.getText(), password));
+                }
             } catch (AuthException ex) {
                 error.setText(ex.getMessage());
                 passwordField.clear();
@@ -114,6 +124,29 @@ public class LoginView extends StackPane {
             card.getChildren().add(confirmBox);
         }
         card.getChildren().addAll(showPassword, error, submit);
+        if (!setupMode) {
+            Hyperlink forgotPassword = new Hyperlink("Forgot password?");
+            forgotPassword.getStyleClass().add("login-link");
+            forgotPassword.setOnAction(e -> {
+                error.setText("");
+                new ForgotPasswordDialog(authService).showAndWait();
+            });
+            Hyperlink forgotUsername = new Hyperlink("Forgot username?");
+            forgotUsername.getStyleClass().add("login-link");
+            forgotUsername.setOnAction(e -> {
+                error.setText("");
+                try {
+                    Ui.alert(Alert.AlertType.INFORMATION, "Your username is:  "
+                            + authService.getOwnerUsername()).showAndWait();
+                } catch (AuthException ex) {
+                    Ui.alert(Alert.AlertType.INFORMATION, ex.getMessage()).showAndWait();
+                }
+            });
+            HBox links = new HBox(16, forgotPassword, forgotUsername);
+            links.setAlignment(Pos.CENTER_LEFT);
+            links.getStyleClass().add("login-links");
+            card.getChildren().add(links);
+        }
         card.getStyleClass().add("login-card");
         card.setMaxWidth(380);
         card.setMaxHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
